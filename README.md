@@ -186,7 +186,10 @@ The behavior of some of the views had to be modified to address functionalities 
 1. Configure a virtual env
     ```bash
     python -m venv venv
+    # Windows
     venv\Scripts\activate
+    # Linux / macOS
+    source venv/bin/activate
     ```
 1. Configure the environment variables.
     1. Copy the content of the `example.env` file that is on projects root level into a `.env` file:
