@@ -3,7 +3,7 @@
 
 # Signs for Trucks
 
-![Python version](https://img.shields.io/badge/Python-3.12.0-4c566a?logo=python&&longCache=true&logoColor=white&colorB=pink&style=flat-square&colorA=4c566a) ![Django version](https://img.shields.io/badge/Django-5.2.8-4c566a?logo=django&&longCache=truelogoColor=white&colorB=pink&style=flat-square&colorA=4c566a) ![Django-RestFramework](https://img.shields.io/badge/Django_Rest_Framework-3.16.1-red.svg?longCache=true&style=flat-square&logo=django&logoColor=white&colorA=4c566a&colorB=pink)
+![Python version](https://img.shields.io/badge/Python-3.12.0-4c566a?logo=python&longCache=true&logoColor=white&colorB=pink&style=flat-square&colorA=4c566a) ![Django version](https://img.shields.io/badge/Django-5.2.8-4c566a?logo=django&longCache=truelogoColor=white&colorB=pink&style=flat-square&colorA=4c566a) ![Django-RestFramework](https://img.shields.io/badge/Django_Rest_Framework-3.16.1-red.svg?longCache=true&style=flat-square&logo=django&logoColor=white&colorA=4c566a&colorB=pink)
 
 ![Truck Signs](./src/screenshots/Truck_Signs_logo.png)
 
@@ -18,11 +18,17 @@ The store also allows clients to upload their own designs and to customize them 
   - [Table of Contents](#table-of-contents)
   - [Prerequisites](#prerequisites)
   - [Quickstart](#quickstart)
+  - [Run with Docker Compose](#run-with-docker-compose)
+    - [Quickstart (Docker Compose)](#quickstart-docker-compose)
+    - [How to Build the Image](#how-to-build-the-image)
+    - [Run the Image with docker run](#run-the-image-with-docker-run)
   - [Usage](#usage)
     - [Settings](#settings)
+    - [Control Application Settings via Env-Variables](#control-application-settings-via-env-variables)
     - [Models](#models)
     - [Brief Explanation of the Views](#brief-explanation-of-the-views)
     - [Installation](#installation)
+  - [CI/CD Pipelines](#cicd-pipelines)
   - [Screenshots of the Django Backend Admin Panel](#screenshots-of-the-django-backend-admin-panel)
     - [Mobile View](#mobile-view)
     - [Desktop View](#desktop-view)
@@ -36,6 +42,8 @@ The store also allows clients to upload their own designs and to customize them 
 
 * [Python 3.12.0](https://www.python.org/downloads/release/python-3120/)
 * [Git](https://git-scm.com/install/)
+* [Docker](https://docs.docker.com/get-docker/)
+* [Docker Compose](https://docs.docker.com/compose/)
 
 ## Quickstart
 
@@ -58,6 +66,8 @@ python -m venv <venv_name>
 4. Activate virtual environment:
 ```bash
 source <venv_name>/scripts/activate
+# Linux / macOS
+source <venv_name>/bin/activate
 ```
 
 5. Install requirements:
@@ -80,6 +90,59 @@ python src/manage.py collectstatic
 ```bash
 python src/manage.py runserver
 ```
+
+## Run with Docker Compose
+
+This is the recommended way to run the whole stack (Django app + PostgreSQL) in containers.
+
+### Quickstart (Docker Compose)
+
+1. Create your `.env` from the template and fill in your own values:
+   ```bash
+   cp example.env .env
+   ```
+   Required values: `SECRET_KEY`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST=db`,
+   `DB_PORT=5432`, and the `DJANGO_SUPERUSER_*` variables for the auto-created admin user.
+
+2. Build the image and start the containers:
+   ```bash
+   docker compose up --build -d
+   ```
+   On startup the app waits for the database, runs the migrations, collects the static
+   files and creates the superuser (only if it does not exist yet).
+
+3. Open the app at [http://localhost:8020](http://localhost:8020)
+   (or your `APP_PORT`). The Django admin is at `/admin`.
+
+4. Stop the containers (the database data is kept in a named volume):
+   ```bash
+   docker compose down
+   ```
+   Restarting keeps all data:
+   ```bash
+   docker compose down && docker compose up -d
+   ```
+
+### How to Build the Image
+
+The `backend` service is built from the local `Dockerfile`. Build it explicitly with Compose:
+```bash
+docker compose build
+```
+Or build it directly with Docker (without Compose):
+```bash
+docker build -t tsa-backend:1.0.0 .
+```
+
+### Run the Image with `docker run`
+
+You can also run the built backend image on its own. Pass the configuration via your `.env`
+file (so no secrets end up in the command) and map the port:
+```bash
+docker run --env-file .env -p 8020:8020 tsa-backend:1.0.0
+```
+> This needs a reachable PostgreSQL database (set `DB_HOST` / `DB_PORT` in your `.env`).
+> With Docker Compose the database is started for you automatically.
 
 ## Usage
 
@@ -123,7 +186,10 @@ The behavior of some of the views had to be modified to address functionalities 
 1. Configure a virtual env
     ```bash
     python -m venv venv
+    # Windows
     venv\Scripts\activate
+    # Linux / macOS
+    source venv/bin/activate
     ```
 1. Configure the environment variables.
     1. Copy the content of the `example.env` file that is on projects root level into a `.env` file:
@@ -145,7 +211,7 @@ The behavior of some of the views had to be modified to address functionalities 
         ```bash
         DB_NAME=trucksigns_db
         DB_USER=trucksigns_user
-        DB_PASSWORD=supertrucksignsuser!
+        DB_PASSWORD=<your-db-password>
         DB_HOST=localhost
         DB_PORT=5432
         ```
@@ -180,6 +246,21 @@ Congratulations =) !!! The App should be running in [localhost:8000](http://loca
 > category Truck Sign.
 
 ---
+
+## CI/CD Pipelines
+
+The GitHub Actions workflows live in `.github/workflows/`:
+
+- **`test.yaml` – Lint and Test:** Runs on every push and pull request to `main`
+  (when Python files or `requirements.txt` change). It first checks code style and
+  formatting with `flake8`, `black` and `isort`, then runs the Django test suite
+  (`python manage.py test`) on Python 3.12.
+- **`build.yaml` – Build Application:** Runs when a git tag is pushed (or manually via
+  *workflow_dispatch*). It builds the Docker image and pushes it to the GitHub Container
+  Registry (`ghcr.io`), tagged with `latest` and the tag name.
+- **`check-open-pr.yaml` – Check open PR:** Runs on pushes to any non-`main` branch and
+  when a pull request is opened. It makes sure the current feature branch has an open
+  pull request and fails otherwise — enforcing the feature-branch → pull-request workflow.
 
 ## Screenshots of the Django Backend Admin Panel
 

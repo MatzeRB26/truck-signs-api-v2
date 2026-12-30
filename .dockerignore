@@ -1,0 +1,22 @@
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# Secrets / local config
+.env
+*.env
+
+# OS
+.DS_Store
+
+# Docs / README assets (not needed inside the image)
+docs/
+src/screenshots/
