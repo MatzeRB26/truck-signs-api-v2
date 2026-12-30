@@ -1,4 +1,4 @@
-Matthäus Stojak
+<!-- Matthäus Stojak -->
 <div align="center">
 
 # Signs for Trucks
